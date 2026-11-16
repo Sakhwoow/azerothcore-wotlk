@@ -250,9 +250,10 @@ int main(int argc, char** argv)
         delete del;
     });
 
-    if (numThreads < 1)
+    if (numThreads <= 0)
     {
-        numThreads = 1;
+        LOG_ERROR("server.worldserver", "The number of threads is 0 or less.");
+        return 1;
     }
 
     for (int i = 0; i < numThreads; ++i)
@@ -453,10 +454,8 @@ bool StartDB()
     if (!loader.Load())
         return false;
 
-    if (!sScriptMgr->OnDatabasesLoading())
-    {
+    if (!sScriptMgr->OnModuleDatabasesLoading())
         return false;
-    }
 
     ///- Get the realm Id from the configuration file
     realm.Id.Realm = sConfigMgr->GetOption<uint32>("RealmID", 1);
@@ -506,7 +505,7 @@ void StopDB()
     WorldDatabase.Close();
     LoginDatabase.Close();
 
-    sScriptMgr->OnDatabasesClosing();
+    sScriptMgr->OnModuleDatabasesClosing();
 
     MySQL::Library_End();
 }
