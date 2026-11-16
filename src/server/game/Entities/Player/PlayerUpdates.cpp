@@ -172,8 +172,6 @@ void Player::Update(uint32 p_time)
 
             bool mainHandSwung = false;
 
-            bool mainHandSwung = false;
-
             if (isAttackReady(BASE_ATTACK))
             {
                 if (!victimIsVehicleBase && !IsWithinMeleeRange(victim))
