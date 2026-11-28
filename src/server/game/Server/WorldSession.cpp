@@ -845,10 +845,6 @@ void WorldSession::LogoutPlayer(bool save, bool redirecting)
 
         ObjectGuid const playerGuid = _player->GetGUID();
 
-        uint32 statementIndex = CHAR_UPD_ACCOUNT_ONLINE;
-        uint32 statementParam = GetAccountId();
-        sScriptMgr->OnDatabaseSelectIndexLogout(_player, statementIndex, statementParam);
-
         //! Remove the player from the world
         // the player may not be in the world when logging out
         // e.g if he got disconnected during a transfer to another map
@@ -870,8 +866,8 @@ void WorldSession::LogoutPlayer(bool save, bool redirecting)
         //! Mark all characters of the account offline, unless a script running several per account handles it instead
         if (!redirecting && sScriptMgr->OnPlayerCanMarkAccountOffline(playerGuid, GetAccountId()))
         {
-            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CharacterDatabaseStatements(statementIndex));
-            stmt->SetData(0, statementParam);
+            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_UPD_ACCOUNT_ONLINE);
+            stmt->SetData(0, GetAccountId());
             CharacterDatabase.Execute(stmt);
         }
     }

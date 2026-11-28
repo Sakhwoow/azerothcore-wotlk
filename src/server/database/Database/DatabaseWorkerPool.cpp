@@ -41,10 +41,6 @@
 #include <sstream>
 #endif
 
-#ifdef MOD_PLAYERBOTS
-#include "Implementation/PlayerbotsDatabase.h"
-#endif
-
 template <class T>
 DatabaseWorkerPool<T>::DatabaseWorkerPool() :
     _queue(new ProducerConsumerQueue<SQLOperation*>()),
@@ -570,7 +566,3 @@ void DatabaseWorkerPool<T>::ExecuteOrAppend(SQLTransaction<T>& trans, PreparedSt
 template class AC_DATABASE_API DatabaseWorkerPool<LoginDatabaseConnection>;
 template class AC_DATABASE_API DatabaseWorkerPool<WorldDatabaseConnection>;
 template class AC_DATABASE_API DatabaseWorkerPool<CharacterDatabaseConnection>;
-
-#ifdef MOD_PLAYERBOTS
-template class AC_DATABASE_API DatabaseWorkerPool<PlayerbotsDatabaseConnection>;
-#endif
