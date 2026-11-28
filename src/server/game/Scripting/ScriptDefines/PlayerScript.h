@@ -50,6 +50,7 @@ enum PlayerHook
     PLAYERHOOK_ON_CREATURE_KILL,
     PLAYERHOOK_ON_CREATURE_KILLED_BY_PET,
     PLAYERHOOK_ON_PLAYER_KILLED_BY_CREATURE,
+    PLAYERHOOK_ON_CREATURE_KILL_CREDIT,
     PLAYERHOOK_ON_LEVEL_CHANGED,
     PLAYERHOOK_ON_FREE_TALENT_POINTS_CHANGED,
     PLAYERHOOK_ON_TALENTS_RESET,
@@ -69,12 +70,8 @@ enum PlayerHook
     PLAYERHOOK_ON_DUEL_REQUEST,
     PLAYERHOOK_ON_DUEL_START,
     PLAYERHOOK_ON_DUEL_END,
-    PLAYERHOOK_ON_CHAT,
     PLAYERHOOK_ON_BEFORE_SEND_CHAT_MESSAGE,
-    PLAYERHOOK_ON_CHAT_WITH_RECEIVER,
-    PLAYERHOOK_ON_CHAT_WITH_GROUP,
-    PLAYERHOOK_ON_CHAT_WITH_GUILD,
-    PLAYERHOOK_ON_CHAT_WITH_CHANNEL,
+    PLAYERHOOK_CAN_SPEAK_UNLEARNED_LANGUAGE,
     PLAYERHOOK_ON_EMOTE,
     PLAYERHOOK_ON_TEXT_EMOTE,
     PLAYERHOOK_ON_SPELL_CAST,
@@ -150,6 +147,7 @@ enum PlayerHook
     PLAYERHOOK_CAN_SEND_MAIL,
     PLAYERHOOK_PETITION_BUY,
     PLAYERHOOK_PETITION_SHOW_LIST,
+    PLAYERHOOK_ON_BEFORE_PETITION_SIGN,
     PLAYERHOOK_ON_REWARD_KILL_REWARDER,
     PLAYERHOOK_CAN_GIVE_MAIL_REWARD_AT_GIVE_LEVEL,
     PLAYERHOOK_ON_DELETE_FROM_DB,
@@ -280,6 +278,10 @@ public:
     // Called when a player is killed by a creature
     virtual void OnPlayerKilledByCreature(Creature* /*killer*/, Player* /*killed*/) { }
 
+    // Called when a creature dies and a player gets the kill credit (the killer's owner or the loot recipient).
+    // Unlike OnPlayerCreatureKill this also fires for kills by pets, totems and for tapped creatures.
+    virtual void OnPlayerCreatureKillCredit(Player* /*player*/, Creature* /*killed*/) { }
+
     // Called when a player's level changes (right after the level is applied)
     virtual void OnPlayerLevelChanged(Player* /*player*/, uint8 /*oldlevel*/) { }
 
@@ -338,6 +340,10 @@ public:
 
     // The following methods are called when a player sends a chat message.
     virtual void OnPlayerBeforeSendChatMessage(Player* /*player*/, uint32& /*type*/, uint32& /*lang*/, std::string& /*msg*/) { }
+
+    // Called when a player sends a chat message in a language they have not learned.
+    // Return true to let them speak it, e.g. a language a script shows their client as known.
+    [[nodiscard]] virtual bool OnPlayerCanSpeakUnlearnedLanguage(Player* /*player*/, uint32 /*type*/, uint32 /*lang*/) { return false; }
 
     // Both of the below are called on emote opcodes.
     virtual void OnPlayerEmote(Player* /*player*/, uint32 /*emote*/) { }
@@ -538,6 +544,10 @@ public:
     virtual void OnPlayerPetitionBuy(Player* /*player*/, Creature* /*creature*/, uint32& /*charterid*/, uint32& /*cost*/, uint32& /*type*/) { }
 
     virtual void OnPlayerPetitionShowList(Player* /*player*/, Creature* /*creature*/, uint32& /*CharterEntry*/, uint32& /*CharterDispayID*/, uint32& /*CharterCost*/) { }
+
+    // Called before a petition signature is accepted. alreadySignedByAccount is true when another character
+    // of the same account already signed it, which rejects the signature; scripts may override it.
+    virtual void OnPlayerBeforePetitionSign(Player* /*player*/, ObjectGuid /*petitionGuid*/, bool& /*alreadySignedByAccount*/) { }
 
     virtual void OnPlayerRewardKillRewarder(Player* /*player*/, KillRewarder* /*rewarder*/, bool /*isDungeon*/, float& /*rate*/) { }
 
