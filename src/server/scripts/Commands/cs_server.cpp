@@ -272,7 +272,6 @@ public:
         uint32 queuedSessionCount = sWorldSessionMgr->GetQueuedSessionCount();
         uint32 connPeak = sWorldSessionMgr->GetMaxActiveSessionCount();
 
-        handler->PSendSysMessage("{}", GitRevision::GetFullVersion());
         if (!queuedSessionCount)
             handler->PSendSysMessage(LANG_COMMAND_SERVER_INFO_CONNECTED, activeSessionCount, connPeak);
         else
