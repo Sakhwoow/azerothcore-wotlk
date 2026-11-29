@@ -1625,7 +1625,7 @@ struct npc_hor_lich_king : public NullCreatureAI
                         if (!leader->IsAlive())
                         {
                             summons.DespawnAll();
-                            instance->SetData(ACTION_STOP_LK_FIGHT, 1);
+                            instance->SetData(DATA_STOP_LK_FIGHT, 1);
                             events.ScheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
                             break;
                         }
