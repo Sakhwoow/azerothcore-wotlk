@@ -17,7 +17,6 @@
 
 #include "Spell.h"
 #include "ArenaSpectator.h"
-#include "CharacterCache.h"
 #include "BattlefieldMgr.h"
 #include "Battleground.h"
 #include "CharmInfo.h"
@@ -8920,15 +8919,7 @@ void Spell::InitEffectExecuteData(uint8 effIndex)
 void Spell::CheckEffectExecuteData()
 {
     for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
-    {
-        if (m_effectExecuteData[i])
-        {
-            LOG_ERROR("spells", "Spell::CheckEffectExecuteData: non-null m_effectExecuteData[{}] for spell {} (Id: {}). Leaking memory fixed.",
-                i, m_spellInfo->SpellName[0], m_spellInfo->Id);
-            delete m_effectExecuteData[i];
-            m_effectExecuteData[i] = nullptr;
-        }
-    }
+        ASSERT(!m_effectExecuteData[i]);
 }
 
 void Spell::LoadScripts()

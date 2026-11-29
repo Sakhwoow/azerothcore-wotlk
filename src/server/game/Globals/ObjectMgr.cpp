@@ -54,7 +54,6 @@
 #include "World.h"
 #include <boost/algorithm/string.hpp>
 #include <numeric>
-#include <unordered_set>
 
 #include "ItemEnchantmentMgr.h"
 
