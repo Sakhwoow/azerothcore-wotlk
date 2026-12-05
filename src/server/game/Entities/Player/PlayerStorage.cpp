@@ -16,6 +16,7 @@
  */
 
 #include "AccountMgr.h"
+#include "StackLimit.h"
 #include "AchievementMgr.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
@@ -961,7 +962,7 @@ InventoryResult Player::CanStoreItem_InSpecificSlot(uint8 bag, uint8 slot, ItemP
         }
 
         // non empty stack with space
-        need_space = pProto->GetMaxStackSize();
+        need_space = StackLimit::GetMaxStackFor(this, pProto);
     }
         // non empty slot, check item type
     else
@@ -972,7 +973,7 @@ InventoryResult Player::CanStoreItem_InSpecificSlot(uint8 bag, uint8 slot, ItemP
             return res;
 
         // free stack space or infinity
-        need_space = pProto->GetMaxStackSize() - pItem2->GetCount();
+        need_space = StackLimit::GetMaxStackFor(this, pProto) - pItem2->GetCount();
     }
 
     if (need_space > count)
@@ -1028,7 +1029,7 @@ InventoryResult Player::CanStoreItem_InBag(uint8 bag, ItemPosCountVec& dest, Ite
         if ((pItem2 != nullptr) != merge)
             continue;
 
-        uint32 need_space = pProto->GetMaxStackSize();
+        uint32 need_space = StackLimit::GetMaxStackFor(this, pProto);
 
         if (pItem2)
         {
@@ -1079,7 +1080,7 @@ InventoryResult Player::CanStoreItem_InInventorySlots(uint8 slot_begin, uint8 sl
         if ((pItem2 != nullptr) != merge)
             continue;
 
-        uint32 need_space = pProto->GetMaxStackSize();
+        uint32 need_space = StackLimit::GetMaxStackFor(this, pProto);
 
         if (pItem2)
         {
@@ -1653,10 +1654,10 @@ InventoryResult Player::CanStoreItems(Item** items, int count, uint32* itemLimit
             for (uint8 t = KEYRING_SLOT_START; t < KEYRING_SLOT_END; ++t)
             {
                 item2 = keyringPointers[t - KEYRING_SLOT_START];
-                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && keyringCounts[t - KEYRING_SLOT_START] < pProto->GetMaxStackSize())
+                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && keyringCounts[t - KEYRING_SLOT_START] < StackLimit::GetMaxStackFor(this, pProto))
                 {
                     keyringCounts[t - KEYRING_SLOT_START] += remaining_count;
-                    remaining_count = keyringCounts[t - KEYRING_SLOT_START] < pProto->GetMaxStackSize() ? 0 : keyringCounts[t - KEYRING_SLOT_START] - pProto->GetMaxStackSize();
+                    remaining_count = keyringCounts[t - KEYRING_SLOT_START] < StackLimit::GetMaxStackFor(this, pProto) ? 0 : keyringCounts[t - KEYRING_SLOT_START] - StackLimit::GetMaxStackFor(this, pProto);
 
                     b_found = remaining_count == 0;
 
@@ -1672,11 +1673,11 @@ InventoryResult Player::CanStoreItems(Item** items, int count, uint32* itemLimit
             for (int t = CURRENCYTOKEN_SLOT_START; t < CURRENCYTOKEN_SLOT_END; ++t)
             {
                 item2 = currencyPointers[t - CURRENCYTOKEN_SLOT_START];
-                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && currencyCounts[t - CURRENCYTOKEN_SLOT_START] < pProto->GetMaxStackSize())
+                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && currencyCounts[t - CURRENCYTOKEN_SLOT_START] < StackLimit::GetMaxStackFor(this, pProto))
                 {
                     currencyCounts[t - CURRENCYTOKEN_SLOT_START] += remaining_count;
                     remaining_count =
-                        currencyCounts[t - CURRENCYTOKEN_SLOT_START] < pProto->GetMaxStackSize() ? 0 : currencyCounts[t - CURRENCYTOKEN_SLOT_START] - pProto->GetMaxStackSize();
+                        currencyCounts[t - CURRENCYTOKEN_SLOT_START] < StackLimit::GetMaxStackFor(this, pProto) ? 0 : currencyCounts[t - CURRENCYTOKEN_SLOT_START] - StackLimit::GetMaxStackFor(this, pProto);
 
                     b_found = remaining_count == 0;
                     // if no pieces of the stack remain, then stop checking currency 'bag'
@@ -1691,11 +1692,11 @@ InventoryResult Player::CanStoreItems(Item** items, int count, uint32* itemLimit
             for (int t = INVENTORY_SLOT_ITEM_START; t < INVENTORY_SLOT_ITEM_END; ++t)
             {
                 item2 = inventoryPointers[t - INVENTORY_SLOT_ITEM_START];
-                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && inventoryCounts[t - INVENTORY_SLOT_ITEM_START] < pProto->GetMaxStackSize())
+                if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && inventoryCounts[t - INVENTORY_SLOT_ITEM_START] < StackLimit::GetMaxStackFor(this, pProto))
                 {
                     inventoryCounts[t - INVENTORY_SLOT_ITEM_START] += remaining_count;
                     remaining_count =
-                        inventoryCounts[t - INVENTORY_SLOT_ITEM_START] < pProto->GetMaxStackSize() ? 0 : inventoryCounts[t - INVENTORY_SLOT_ITEM_START] - pProto->GetMaxStackSize();
+                        inventoryCounts[t - INVENTORY_SLOT_ITEM_START] < StackLimit::GetMaxStackFor(this, pProto) ? 0 : inventoryCounts[t - INVENTORY_SLOT_ITEM_START] - StackLimit::GetMaxStackFor(this, pProto);
 
                     b_found = remaining_count == 0;
                     // if no pieces of the stack remain, then stop checking stock bag
@@ -1717,12 +1718,12 @@ InventoryResult Player::CanStoreItems(Item** items, int count, uint32* itemLimit
                     for (uint32 j = 0; j < bag->GetBagSize(); j++)
                     {
                         item2 = bagPointers[t - INVENTORY_SLOT_BAG_START][j];
-                        if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && bagCounts[t - INVENTORY_SLOT_BAG_START][j] < pProto->GetMaxStackSize())
+                        if (item2 && item2->CanBeMergedPartlyWith(pProto) == EQUIP_ERR_OK && bagCounts[t - INVENTORY_SLOT_BAG_START][j] < StackLimit::GetMaxStackFor(this, pProto))
                         {
                             // add count to stack so that later items in the list do not double-book
                             bagCounts[t - INVENTORY_SLOT_BAG_START][j] += remaining_count;
                             remaining_count =
-                                bagCounts[t - INVENTORY_SLOT_BAG_START][j] < pProto->GetMaxStackSize() ? 0 : bagCounts[t - INVENTORY_SLOT_BAG_START][j] - pProto->GetMaxStackSize();
+                                bagCounts[t - INVENTORY_SLOT_BAG_START][j] < StackLimit::GetMaxStackFor(this, pProto) ? 0 : bagCounts[t - INVENTORY_SLOT_BAG_START][j] - StackLimit::GetMaxStackFor(this, pProto);
 
                             b_found = remaining_count == 0;
 
@@ -3806,7 +3807,7 @@ void Player::SwapItem(uint16 src, uint16 dst)
         // can be merge/fill
         if (msg == EQUIP_ERR_OK)
         {
-            if (pSrcItem->GetCount() + pDstItem->GetCount() <= pSrcItem->GetTemplate()->GetMaxStackSize())
+            if (pSrcItem->GetCount() + pDstItem->GetCount() <= StackLimit::GetMaxStackFor(this, pSrcItem->GetTemplate()))
             {
                 RemoveItem(srcbag, srcslot, true);
 
@@ -3822,8 +3823,8 @@ void Player::SwapItem(uint16 src, uint16 dst)
             }
             else
             {
-                pSrcItem->SetCount(pSrcItem->GetCount() + pDstItem->GetCount() - pSrcItem->GetTemplate()->GetMaxStackSize());
-                pDstItem->SetCount(pSrcItem->GetTemplate()->GetMaxStackSize());
+                pSrcItem->SetCount(pSrcItem->GetCount() + pDstItem->GetCount() - StackLimit::GetMaxStackFor(this, pSrcItem->GetTemplate()));
+                pDstItem->SetCount(StackLimit::GetMaxStackFor(this, pSrcItem->GetTemplate()));
                 pSrcItem->SetState(ITEM_CHANGED, this);
                 pDstItem->SetState(ITEM_CHANGED, this);
                 if (IsInWorld())
@@ -5042,6 +5043,8 @@ bool Player::LoadFromDB(ObjectGuid playerGuid, CharacterDatabaseQueryHolder cons
         LOG_ERROR("entities.player", "Player ({}) not found in table `characters`, can't load. ", playerGuid.ToString());
         return false;
     }
+
+    StackLimit::Load(playerGuid.GetCounter());
 
     Field* fields = result->Fetch();
 

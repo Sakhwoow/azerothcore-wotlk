@@ -19,6 +19,13 @@
 #include "StringConvert.h"
 #include "Tokenize.h"
 #include "CharacterDatabase.h"
+#include "Log.h"
+#include "ItemTemplate.h"
+#include "StackLimit.h"
+
+#include <algorithm>
+#include <mutex>
+#include <unordered_map>
 
 /*********************************************************/
 /***              PLAYER SETTINGS SYSTEM               ***/
@@ -176,5 +183,77 @@ void Player::UpdatePlayerSetting(std::string const& source, uint32 index, uint32
             settings.resize(requiredSize); // new elements default to zero
 
         settings[index].value = value;
+    }
+}
+
+/*********************************************************/
+/***            PER-CHARACTER STACK LIMIT              ***/
+/*********************************************************/
+
+namespace StackLimit
+{
+    namespace
+    {
+        std::mutex _mutex;
+        std::unordered_map<ObjectGuid::LowType, uint32> _tiers;
+
+        constexpr uint32 STACK_LIMIT_MIN = 20;
+        constexpr uint32 STACK_LIMIT_MAX = 1000;
+
+        uint32 TierFor(ObjectGuid::LowType guid)
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            auto itr = _tiers.find(guid);
+            return itr == _tiers.end() ? STACK_LIMIT_MIN : itr->second;
+        }
+    }
+
+    void Load(ObjectGuid::LowType guid)
+    {
+        uint32 tier = STACK_LIMIT_MIN;
+
+        std::string query = "SELECT tier FROM character_stack_limit WHERE guid = " + std::to_string(guid);
+        if (QueryResult result = CharacterDatabase.Query(query))
+            tier = result->Fetch()[0].Get<uint32>();
+
+        std::lock_guard<std::mutex> lock(_mutex);
+        _tiers[guid] = std::clamp<uint32>(tier, STACK_LIMIT_MIN, STACK_LIMIT_MAX);
+        LOG_INFO("entities.player.stacklimit", "StackLimit::Load guid={} tier={}", guid, _tiers[guid]);
+    }
+
+    void SetTier(ObjectGuid::LowType guid, uint32 tier)
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _tiers[guid] = std::clamp<uint32>(tier, STACK_LIMIT_MIN, STACK_LIMIT_MAX);
+        LOG_INFO("entities.player.stacklimit", "StackLimit::Load guid={} tier={}", guid, _tiers[guid]);
+    }
+
+    uint32 GetTier(ObjectGuid::LowType guid)
+    {
+        return TierFor(guid);
+    }
+
+    uint32 GetMaxStackFor(Player const* player, ItemTemplate const* proto)
+    {
+        if (!proto)
+            return 1;
+
+        uint32 base = proto->GetMaxStackSize();
+        if (!player || proto->Stackable <= 1)
+            return base;
+
+        return std::max(base, TierFor(player->GetGUID().GetCounter()));
+    }
+
+    uint32 GetMaxStackFor(ObjectGuid::LowType guid, ItemTemplate const* proto)
+    {
+        if (!proto)
+            return 1;
+
+        uint32 base = proto->GetMaxStackSize();
+        if (proto->Stackable <= 1)
+            return base;
+
+        return std::max(base, TierFor(guid));
     }
 }

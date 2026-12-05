@@ -55,6 +55,7 @@
 #include "InstanceSaveMgr.h"
 #include "InstanceScript.h"
 #include "ItemRecovery.h"
+#include "ItemQueryResponse.h"
 #include "LFGMgr.h"
 #include "Log.h"
 #include "LootItemStorage.h"
@@ -11554,6 +11555,8 @@ void Player::SendInitialPacketsAfterAddToMap()
             if (Group* group = GetGroup())
                 group->SendPendingRollsToPlayer(this, map);
 
+
+    ItemQueryResponse::SendForInventory(this);
 }
 
 void Player::SendUpdateToOutOfRangeGroupMembers()

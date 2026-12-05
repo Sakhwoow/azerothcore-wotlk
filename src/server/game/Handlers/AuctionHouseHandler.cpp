@@ -16,6 +16,7 @@
  */
 
 #include "AuctionHouseMgr.h"
+#include "StackLimit.h"
 #include "AuctionHouseSearcher.h"
 #include "Chat.h"
 #include "GameTime.h"
@@ -248,7 +249,7 @@ void WorldSession::HandleAuctionSellItem(WorldPacket& recvData)
     {
         Item* item = items[i];
 
-        if (item->GetMaxStackCount() < finalCount)
+        if (StackLimit::GetMaxStackFor(_player, item->GetTemplate()) < finalCount)
         {
             SendAuctionCommandResult(0, AUCTION_SELL_ITEM, ERR_AUCTION_DATABASE_ERROR);
             return;

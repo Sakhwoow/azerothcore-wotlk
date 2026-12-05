@@ -16,6 +16,7 @@
  */
 
 #include "Item.h"
+#include "StackLimit.h"
 #include "Common.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
@@ -876,8 +877,12 @@ InventoryResult Item::CanBeMergedPartlyWith(ItemTemplate const* proto) const
     if (GetEntry() != proto->ItemId)
         return EQUIP_ERR_ITEM_CANT_STACK;
 
-    // check free space (full stacks can't be target of merge
-    if (GetCount() >= proto->GetMaxStackSize())
+    // check free space (full stacks can't be target of merge)
+    uint32 maxStack = proto->GetMaxStackSize();
+    if (Player* owner = GetOwner())
+        maxStack = StackLimit::GetMaxStackFor(owner, proto);
+
+    if (GetCount() >= maxStack)
         return EQUIP_ERR_ITEM_CANT_STACK;
 
     return EQUIP_ERR_OK;
@@ -1113,8 +1118,12 @@ Item* Item::CreateItem(uint32 item, uint32 count, Player const* player, bool clo
     if (!pProto)
         ABORT();
 
-    if (count > pProto->GetMaxStackSize())
-        count = pProto->GetMaxStackSize();
+    uint32 maxStack = pProto->GetMaxStackSize();
+    if (player)
+        maxStack = StackLimit::GetMaxStackFor(player, pProto);
+
+    if (count > maxStack)
+        count = maxStack;
 
     ASSERT_NODEBUGINFO(count != 0 && "pProto->Stackable == 0 but checked at loading already");
 

@@ -35,6 +35,10 @@
 #include "RBAC.h"
 #include "ScriptMgr.h"
 #include "ServerMailMgr.h"
+#include "ItemQueryResponse.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "StackLimit.h"
 #include "SkillDiscovery.h"
 #include "SkillExtraItems.h"
 #include "SmartAI.h"
@@ -52,6 +56,17 @@ class reload_commandscript : public CommandScript
 {
 public:
     reload_commandscript() : CommandScript("reload_commandscript") { }
+
+    static bool HandleReloadStackLimitCommand(ChatHandler* handler, uint32 guid)
+    {
+        StackLimit::Load(guid);
+
+        if (Player* player = ObjectAccessor::FindPlayerByLowGUID(guid))
+            ItemQueryResponse::SendForInventory(player);
+
+        handler->SendSysMessage("Stack limit reloaded.");
+        return true;
+    }
 
     ChatCommandTable GetCommands() const override
     {
@@ -84,6 +99,7 @@ public:
             { "areatrigger_teleport",          HandleReloadAreaTriggerTeleportCommand,        rbac::RBAC_PERM_COMMAND_RELOAD_AREATRIGGER_TELEPORT, Console::Yes },
             { "autobroadcast",                 HandleReloadAutobroadcastCommand,              rbac::RBAC_PERM_COMMAND_RELOAD_AUTOBROADCAST, Console::Yes },
             { "motd",                          HandleReloadMotdCommand,                       rbac::RBAC_PERM_COMMAND_RELOAD, Console::Yes },
+            { "stacklimit",                    HandleReloadStackLimitCommand,                 rbac::RBAC_PERM_COMMAND_RELOAD, Console::Yes },
             { "broadcast_text",                HandleReloadBroadcastTextCommand,              rbac::RBAC_PERM_COMMAND_RELOAD_BROADCAST_TEXT, Console::Yes },
             { "battleground_template",         HandleReloadBattlegroundTemplate,              rbac::RBAC_PERM_COMMAND_RELOAD_BATTLEGROUND_TEMPLATE, Console::Yes },
             { "command",                       HandleReloadCommandCommand,                    rbac::RBAC_PERM_COMMAND_RELOAD, Console::Yes },

@@ -16,6 +16,10 @@
  */
 
 #include "Common.h"
+#include <set>
+#include "Bag.h"
+#include "ItemQueryResponse.h"
+#include "StackLimit.h"
 #include "Item.h"
 #include "ItemRecovery.h"
 #include "Log.h"
@@ -387,21 +391,17 @@ bool ItemTemplate::HasSpellPowerStat() const
 }
 
 // Only _static_ data send in this packet !!!
-void WorldSession::HandleItemQuerySingleOpcode(WorldPacket& recvData)
+namespace ItemQueryResponse
 {
-    //LOG_DEBUG("network.opcode", "WORLD: CMSG_ITEM_QUERY_SINGLE");
-    uint32 item;
-    recvData >> item;
-
-    LOG_DEBUG("network.opcode", "STORAGE: Item Query = {}", item);
-
-    ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(item);
-    if (pProto)
+    void Send(Player* player, ItemTemplate const* pProto)
     {
+        if (!player || !player->GetSession() || !pProto)
+            return;
+
         std::string Name = pProto->Name1;
         std::string Description = pProto->Description;
 
-        int loc_idx = GetSessionDbLocaleIndex();
+        int loc_idx = player->GetSession()->GetSessionDbLocaleIndex();
         if (loc_idx >= 0)
         {
             if (ItemLocale const* il = sObjectMgr->GetItemLocale(pProto->ItemId))
@@ -439,7 +439,12 @@ void WorldSession::HandleItemQuerySingleOpcode(WorldPacket& recvData)
         queryData << pProto->RequiredReputationFaction;
         queryData << pProto->RequiredReputationRank;
         queryData << int32(pProto->MaxCount);
-        queryData << int32(pProto->Stackable);
+        uint32 stackable = pProto->Stackable;
+        if (pProto->Stackable > 1 && pProto->Stackable != 2147483647)
+            stackable = StackLimit::GetMaxStackFor(player, pProto);
+        queryData << int32(stackable);
+        if (stackable != pProto->Stackable)
+            LOG_INFO("entities.player.stacklimit", "item query {} base {} -> {} for {}", pProto->ItemId, pProto->Stackable, stackable, player->GetName());
         queryData << pProto->ContainerSlots;
         queryData << pProto->StatsCount;                         // item stats count
         for (uint32 i = 0; i < pProto->StatsCount; ++i)
@@ -535,7 +540,55 @@ void WorldSession::HandleItemQuerySingleOpcode(WorldPacket& recvData)
         queryData << pProto->Duration;                           // added in 2.4.2.8209, duration (seconds)
         queryData << pProto->ItemLimitCategory;                  // WotLK, ItemLimitCategory
         queryData << pProto->HolidayId;                          // Holiday.dbc?
-        SendPacket(&queryData);
+        player->GetSession()->SendPacket(&queryData);
+    }
+
+    void SendForInventory(Player* player)
+    {
+        if (!player || !player->GetSession())
+            return;
+
+        std::set<uint32> sent;
+        auto send = [&](Item* item)
+        {
+            if (!item)
+                return;
+            uint32 entry = item->GetEntry();
+            if (!sent.insert(entry).second)
+                return;
+            if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry))
+                Send(player, proto);
+        };
+
+        for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            send(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+            send(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+        for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
+            if (Bag* bag = player->GetBagByPos(slot))
+                for (uint8 j = 0; j < bag->GetBagSize(); ++j)
+                    send(player->GetItemByPos(slot, j));
+        for (uint8 slot = BANK_SLOT_ITEM_START; slot < BANK_SLOT_ITEM_END; ++slot)
+            send(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+        for (uint8 slot = BANK_SLOT_BAG_START; slot < BANK_SLOT_BAG_END; ++slot)
+            if (Bag* bag = player->GetBagByPos(slot))
+                for (uint8 j = 0; j < bag->GetBagSize(); ++j)
+                    send(player->GetItemByPos(slot, j));
+    }
+}
+
+void WorldSession::HandleItemQuerySingleOpcode(WorldPacket& recvData)
+{
+    //LOG_DEBUG("network.opcode", "WORLD: CMSG_ITEM_QUERY_SINGLE");
+    uint32 item;
+    recvData >> item;
+
+    LOG_DEBUG("network.opcode", "STORAGE: Item Query = {}", item);
+
+    ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(item);
+    if (pProto)
+    {
+        ItemQueryResponse::Send(_player, pProto);
     }
     else
     {
