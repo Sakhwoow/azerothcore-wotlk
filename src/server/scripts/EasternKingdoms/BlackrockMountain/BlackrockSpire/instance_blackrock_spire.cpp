@@ -728,6 +728,17 @@ struct go_father_flame : public GameObjectAI
     }
 };
 
+// Vaelan appears for a player who carries the Unadorned Seal. After 4742 is turned in that seal is gone,
+// so he would never come back to take or finish 4743: let the quest itself reveal him too.
+static bool CanRevealVaelan(Player* player)
+{
+    constexpr uint32 QUEST_SEAL_OF_ASCENSION_GEMS = 4742;
+    constexpr uint32 QUEST_SEAL_OF_ASCENSION_FLAMES = 4743;
+
+    return player->GetLevel() >= 57 && (player->HasItemCount(ITEM_UNADORNED_SEAL) ||
+        (player->GetQuestRewardStatus(QUEST_SEAL_OF_ASCENSION_GEMS) && !player->GetQuestRewardStatus(QUEST_SEAL_OF_ASCENSION_FLAMES)));
+}
+
 class near_scarshield_infiltrator : public AreaTriggerScript
 {
 public:
@@ -740,7 +751,7 @@ public:
             if (Creature* creature = player->FindNearestCreature(NPC_SCARSHIELD_INFILTRATOR, 100.0f, true))
             {
                 bool transformHasStarted = creature->AI()->GetData(0) == 1;
-                if ((player->GetLevel() < 57 || !player->HasItemCount(ITEM_UNADORNED_SEAL))  && !transformHasStarted)
+                if (!CanRevealVaelan(player) && !transformHasStarted)
                 {
                     // Send whisper if not already sent
                     std::list<ObjectGuid>::iterator itr = std::find(whisperedTargets.begin(), whisperedTargets.end(), player->GetGUID());
@@ -770,7 +781,7 @@ public:
         {
             if (Creature* creature = player->FindNearestCreature(NPC_SCARSHIELD_INFILTRATOR, 100.0f, true))
             {
-                if (player->GetLevel() >= 57 && player->HasItemCount(ITEM_UNADORNED_SEAL))
+                if (CanRevealVaelan(player))
                 {
                     creature->AI()->SetData(0, 1); // Start transform into Vaelan
                     return true;
