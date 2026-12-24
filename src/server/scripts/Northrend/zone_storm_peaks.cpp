@@ -953,6 +953,17 @@ struct npc_wild_wyrm : public VehicleAI
                 me->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
 
                 me->GetMotionMaster()->MoveFall(POINT_FALL, true);
+
+                // The fall does not always report back through MovementInform, which leaves
+                // the player hanging on a 1 HP wyrm until logout. Finish it off in that case.
+                scheduler.Schedule(10s, [this](TaskContext /*context*/)
+                {
+                    if (!me->IsAlive())
+                        return;
+
+                    DoCastAOE(SPELL_EJECT_ALL_PASSENGERS);
+                    me->KillSelf();
+                });
             });
         }
     }
