@@ -171,6 +171,8 @@ namespace
 
         // The Keeper of Azeroth (src "keeper") is shown by name only, without a source label.
         // from and message are the channel variant of the same line, for those who keep General in a window of its own.
+        // The client draws the sender itself, in brackets, so the source takes the sender's place and the nick opens the
+        // text: "[1. Общий] [ВКонтакте]: GM Name: text" (owner, 26.12.2026: the source first, then the nick).
         std::string from = gm ? "GM " + name : name;
         std::string message = body;
         std::string line;
@@ -181,7 +183,9 @@ namespace
         else
         {
             line = Line(label, labelColor, name, gm, body);
-            message = Acore::StringFormat("|cff{}[{}]|r {}", labelColor, label, body);
+            from = label;
+            message = gm ? Acore::StringFormat("|cff5ec8ffGM {}:|r {}", name, body)
+                         : Acore::StringFormat("{}: {}", name, body);
         }
 
         // one manager for both factions with cross-faction channels, else one per faction
