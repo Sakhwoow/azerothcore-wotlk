@@ -19,6 +19,7 @@
 #include "ChannelMgr.h"
 #include "CharacterCache.h"
 #include "Chat.h"
+#include "ChatBridge.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "ObjectMgr.h"
@@ -772,6 +773,8 @@ void Channel::Say(ObjectGuid guid, std::string const& what, uint32 lang)
     if (what.empty())
         return;
 
+    bool const isAddonMessage = lang == uint32(LANG_ADDON);
+
     if (sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_CHANNEL))
         lang = LANG_UNIVERSAL;
 
@@ -796,6 +799,16 @@ void Channel::Say(ObjectGuid guid, std::string const& what, uint32 lang)
     Player* player = pinfo.plrPtr;
     WorldPacket data;
 
+    if (player && _channelId == ChatBridge::GENERAL_CHANNEL_ID && ChatBridge::IsWorldGeneralEnabled())
+    {
+        // sessions without a client connection do not talk in the world-wide General
+        if (player->GetSession()->IsSocketClosed())
+            return;
+
+        if (!isAddonMessage && ChatBridge::IsWorldGeneralName(_name))
+            ChatBridge::QueueGameMessage(player, what);
+    }
+
     if (player)
     {
         ChatHandler::BuildChatPacket(data, CHAT_MSG_CHANNEL, Language(lang), player, player, what, 0, _name);
@@ -806,6 +819,18 @@ void Channel::Say(ObjectGuid guid, std::string const& what, uint32 lang)
     }
 
     SendToAll(&data, pinfo.IsModerator() ? ObjectGuid::Empty : guid);
+}
+
+void Channel::SayAs(std::string const& sender, std::string const& what)
+{
+    if (sender.empty() || what.empty() || playersStore.empty())
+        return;
+
+    // the GM variant of the packet is the one that carries the sender's name
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, CHAT_MSG_CHANNEL, LANG_UNIVERSAL, ObjectGuid::Empty, ObjectGuid::Empty, what, 0,
+        sender, "", 0, true, _name);
+    SendToAll(&data);
 }
 
 void Channel::Invite(Player const* player, std::string const& newname)

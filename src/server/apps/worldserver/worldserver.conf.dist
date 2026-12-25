@@ -4449,6 +4449,32 @@ Channel.RestrictedLfg = 0
 Channel.SilentlyGMJoin = 0
 
 #
+#    Chat.WorldGeneral.Enable
+#        Description: General is one channel for the whole world instead of one per zone, on every map. Only characters
+#                     with a client connected are put into it and can talk there.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+
+Chat.WorldGeneral.Enable = 0
+
+#
+#    Chat.WorldGeneral.Name
+#        Description: Name of the world-wide General, the same for all client languages. Used by Chat.WorldGeneral.Enable.
+#        Range:       1-99 bytes, other values are rejected and the default is used.
+#        Default:     "General"
+
+Chat.WorldGeneral.Name = "General"
+
+#
+#    Chat.Bridge.Enable
+#        Description: Bridge of the world-wide General to the outside chats through the character database
+#                     (tables chat_bridge_out and chat_bridge_in). Needs Chat.WorldGeneral.Enable.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+
+Chat.Bridge.Enable = 0
+
+#
 #    ChatLevelReq.Channel
 #        Description: Level requirement for characters to be able to write in chat channels.
 #        Default:     1

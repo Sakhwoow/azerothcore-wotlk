@@ -208,6 +208,8 @@ public:
     void List(Player const* player);
     void Announce(Player const* player);
     void Say(ObjectGuid guid, std::string const& what, uint32 lang);
+    // a line from outside the game: the name has no character behind it
+    void SayAs(std::string const& sender, std::string const& what);
     void Invite(Player const* player, std::string const& newp);
     void Voice(ObjectGuid guid1, ObjectGuid guid2);
     void DeVoice(ObjectGuid guid1, ObjectGuid guid2);
