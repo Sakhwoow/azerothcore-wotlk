@@ -821,7 +821,7 @@ void Channel::Say(ObjectGuid guid, std::string const& what, uint32 lang)
     SendToAll(&data, pinfo.IsModerator() ? ObjectGuid::Empty : guid);
 }
 
-void Channel::SayAs(std::string const& sender, std::string const& what)
+void Channel::SayAs(std::string const& sender, std::string const& what, std::function<bool(Player const* listener)> const& skip)
 {
     if (sender.empty() || what.empty() || playersStore.empty())
         return;
@@ -830,7 +830,23 @@ void Channel::SayAs(std::string const& sender, std::string const& what)
     WorldPacket data;
     ChatHandler::BuildChatPacket(data, CHAT_MSG_CHANNEL, LANG_UNIVERSAL, ObjectGuid::Empty, ObjectGuid::Empty, what, 0,
         sender, "", 0, true, _name);
-    SendToAll(&data);
+
+    for (auto const& [guid, info] : playersStore)
+        if (!skip || !skip(info.plrPtr))
+            info.plrPtr->SendDirectMessage(&data);
+}
+
+void Channel::SystemLine(std::string const& line, std::function<bool(Player const* listener)> const& skip)
+{
+    if (line.empty())
+        return;
+
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, CHAT_MSG_SYSTEM, LANG_UNIVERSAL, nullptr, nullptr, line);
+
+    for (auto const& [guid, info] : playersStore)
+        if (!skip || !skip(info.plrPtr))
+            info.plrPtr->SendDirectMessage(&data);
 }
 
 void Channel::Invite(Player const* player, std::string const& newname)
