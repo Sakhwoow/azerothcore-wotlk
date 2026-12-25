@@ -20,6 +20,7 @@
 
 #include "WorldPacket.h"
 #include "WorldSession.h"
+#include <functional>
 #include <string>
 
 class Player;
@@ -209,7 +210,9 @@ public:
     void Announce(Player const* player);
     void Say(ObjectGuid guid, std::string const& what, uint32 lang);
     // a line from outside the game: the name has no character behind it
-    void SayAs(std::string const& sender, std::string const& what);
+    void SayAs(std::string const& sender, std::string const& what, std::function<bool(Player const* listener)> const& skip = nullptr);
+    // a ready line shown to the members of the channel as a system message: the chat bridge draws its own "[channel][source] name:"
+    void SystemLine(std::string const& line, std::function<bool(Player const* listener)> const& skip = nullptr);
     void Invite(Player const* player, std::string const& newp);
     void Voice(ObjectGuid guid1, ObjectGuid guid2);
     void DeVoice(ObjectGuid guid1, ObjectGuid guid2);

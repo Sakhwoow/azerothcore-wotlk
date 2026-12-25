@@ -26,6 +26,8 @@
 #include "Util.h"
 #include "World.h"
 #include "WorldSession.h"
+#include <cstdlib>
+#include <sstream>
 
 namespace
 {
@@ -59,6 +61,69 @@ namespace
             utf8truncate(out, maxLength);
 
         return out;
+    }
+
+    // «Общий» can sit in a chat window of its own that shows no system messages (the player's saved chat settings). A system
+    // line would land in another window for such a player, so they get a channel message instead (owner, 26.12.2026).
+    bool KeepsGeneralApart(Player const* player)
+    {
+        std::istringstream settings(player->GetSession()->GetAccountData(PER_CHARACTER_CHAT_CACHE)->Data);
+        std::string const general = ChatBridge::WorldGeneralName();
+        bool inWindow = false, inMessages = false, inChannels = false;
+        bool visible = false, hasGeneral = false, hasSystem = false;
+        bool apart = false, together = false;
+
+        for (std::string line; std::getline(settings, line); )
+        {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                line.pop_back();
+
+            if (line.rfind("WINDOW ", 0) == 0)
+            {
+                inWindow = true;
+                inMessages = inChannels = visible = hasGeneral = hasSystem = false;
+            }
+            else if (!inWindow)
+                continue;
+            else if (line == "SHOWN 1" || (line.rfind("DOCKED ", 0) == 0 && line != "DOCKED 0"))
+                visible = true;
+            else if (line == "MESSAGES")
+                inMessages = true;
+            else if (line == "CHANNELS")
+                inChannels = true;
+            else if (line == "END")
+            {
+                if (inMessages || inChannels)
+                    inMessages = inChannels = false;
+                else
+                {
+                    inWindow = false;
+                    if (visible && hasGeneral)
+                        (hasSystem ? together : apart) = true;
+                }
+            }
+            else if (inMessages && line == "SYSTEM")
+                hasSystem = true;
+            else if (inChannels && (line == general || line == "General"))
+                hasGeneral = true;
+            else if (line.rfind("ZONECHANNELS ", 0) == 0 && (std::strtoull(line.c_str() + 13, nullptr, 10) & 1))
+                hasGeneral = true;
+        }
+
+        return apart && !together;
+    }
+
+    // The line of a message that did not come from the game: "[1. Общий][ВКонтакте] GM Name: text", as on Forever. A channel
+    // message cannot carry a label before the name (the client draws the name itself, in brackets), so the line is built here.
+    std::string Line(char const* label, char const* labelColor, std::string const& name, bool gm, std::string const& body)
+    {
+        std::string line = Acore::StringFormat("|cffffc0c0[1. {}]|r|cff{}[{}]|r ", ChatBridge::WorldGeneralName(), labelColor, label);
+        if (gm)
+            line += "|cff5ec8ffGM " + name + ":|r |cffffc0c0" + body + "|r";
+        else
+            line += "|cffffc0c0" + name + ": " + body + "|r";
+
+        return line;
     }
 
     void Post(std::string const& sender, std::string const& text, std::string const& src, bool gm)
@@ -104,14 +169,20 @@ namespace
         if (name.empty() || body.empty())
             return;
 
-        // The client draws the channel and the name itself, so the source label opens the text.
         // The Keeper of Azeroth (src "keeper") is shown by name only, without a source label.
+        // from and message are the channel variant of the same line, for those who keep General in a window of its own.
         std::string from = gm ? "GM " + name : name;
         std::string message = body;
+        std::string line;
         if (announcement)
             from = name + " (Лаунчер)";
-        else if (src != "keeper")
+        else if (src == "keeper")
+            line = Acore::StringFormat("|cffffc0c0[1. {}]|r|cff5ec8ff[{}]|r|cffffc0c0: {}|r", ChatBridge::WorldGeneralName(), name, body);
+        else
+        {
+            line = Line(label, labelColor, name, gm, body);
             message = Acore::StringFormat("|cff{}[{}]|r {}", labelColor, label, body);
+        }
 
         // one manager for both factions with cross-faction channels, else one per faction
         ChannelMgr* done = nullptr;
@@ -123,7 +194,15 @@ namespace
 
             done = mgr;
             if (Channel* channel = mgr->GetJoinChannel(ChatBridge::WorldGeneralName(), ChatBridge::GENERAL_CHANNEL_ID))
-                channel->SayAs(from, message);
+            {
+                if (line.empty())
+                    channel->SayAs(from, message);
+                else
+                {
+                    channel->SystemLine(line, [](Player const* listener) { return KeepsGeneralApart(listener); });
+                    channel->SayAs(from, message, [](Player const* listener) { return !KeepsGeneralApart(listener); });
+                }
+            }
         }
     }
 }
