@@ -30,6 +30,7 @@
 namespace
 {
     constexpr uint32 POLL_INTERVAL_MS = 1000;
+    constexpr auto LOGIN_JOIN_DELAY = std::chrono::seconds(5);
     constexpr std::size_t MAX_SENDER_LENGTH = 20;
     constexpr std::size_t MAX_TEXT_LENGTH = 255;
 
@@ -147,6 +148,21 @@ bool ChatBridge::IsWorldGeneralName(std::string const& name)
     wstrToLower(left);
     wstrToLower(right);
     return left == right;
+}
+
+void ChatBridge::JoinWorldGeneralOnLogin(Player* player)
+{
+    if (!IsWorldGeneralEnabled() || player->GetSession()->IsSocketClosed())
+        return;
+
+    // The client asks for General by itself while it loads, unless it left the channel once. The delay lets it go first.
+    // The event belongs to the player and dies with it.
+    player->m_Events.AddEventAtOffset([player]()
+    {
+        if (ChannelMgr* mgr = ChannelMgr::forTeam(player->GetTeamId()))
+            if (Channel* channel = mgr->GetJoinChannel(WorldGeneralName(), GENERAL_CHANNEL_ID))
+                channel->JoinChannel(player, "");
+    }, LOGIN_JOIN_DELAY);
 }
 
 void ChatBridge::QueueGameMessage(Player const* player, std::string const& text)
