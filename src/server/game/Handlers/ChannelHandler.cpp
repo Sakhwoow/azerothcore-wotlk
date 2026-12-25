@@ -80,7 +80,16 @@ void WorldSession::HandleJoinChannel(WorldPacket& recvPacket)
 
     if (ChannelMgr* cMgr = ChannelMgr::forTeam(GetPlayer()->GetTeamId()))
         if (Channel* channel = cMgr->GetJoinChannel(channelName, channelId))
+        {
+            // the server may have put the player into the world-wide General first: join again, so the client is told
+            if (worldGeneral && channelId == ChatBridge::GENERAL_CHANNEL_ID)
+            {
+                GetPlayer()->LeftChannel(channel);
+                channel->LeaveChannel(GetPlayer(), false);
+            }
+
             channel->JoinChannel(GetPlayer(), password);
+        }
 }
 
 void WorldSession::HandleLeaveChannel(WorldPacket& recvPacket)

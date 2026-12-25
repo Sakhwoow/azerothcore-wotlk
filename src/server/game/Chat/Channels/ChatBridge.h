@@ -38,6 +38,9 @@ namespace ChatBridge
     AC_GAME_API std::string WorldGeneralName();
     AC_GAME_API bool IsWorldGeneralName(std::string const& name);
 
+    // puts a player who has just logged in into the world-wide General, whatever the client asks for itself
+    AC_GAME_API void JoinWorldGeneralOnLogin(Player* player);
+
     // a line a real player said in the world-wide General
     AC_GAME_API void QueueGameMessage(Player const* player, std::string const& text);
 
