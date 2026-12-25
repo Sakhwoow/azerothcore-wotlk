@@ -348,6 +348,10 @@ void WorldConfig::BuildConfigCache()
     SetConfigValue<uint32>(CONFIG_CHATFLOOD_ADDON_MESSAGE_DELAY, "ChatFlood.AddonMessageDelay", 1);
     SetConfigValue<uint32>(CONFIG_CHATFLOOD_MUTE_TIME, "ChatFlood.MuteTime", 10);
     SetConfigValue<bool>(CONFIG_CHAT_MUTE_FIRST_LOGIN, "Chat.MuteFirstLogin", false);
+    SetConfigValue<bool>(CONFIG_CHAT_WORLD_GENERAL, "Chat.WorldGeneral.Enable", false);
+    SetConfigValue<std::string>(CONFIG_CHAT_WORLD_GENERAL_NAME, "Chat.WorldGeneral.Name", "General", ConfigValueCache::Reloadable::Yes,
+        [](std::string const& value) { return !value.empty() && value.size() < 100; }, "1-99 bytes");
+    SetConfigValue<bool>(CONFIG_CHAT_BRIDGE, "Chat.Bridge.Enable", false);
     SetConfigValue<uint32>(CONFIG_CHAT_TIME_MUTE_FIRST_LOGIN, "Chat.MuteTimeFirstLogin", 120);
 
     SetConfigValue<bool>(CONFIG_TRIAL_RESTRICTION_CHAT, "Trial.Restriction.Chat", true);

@@ -20,6 +20,7 @@
 #include "CellImpl.h"
 #include "Channel.h"
 #include "ChannelMgr.h"
+#include "ChatBridge.h"
 #include "Formulas.h"
 #include "GameTime.h"
 #include "GridNotifiers.h"
@@ -542,7 +543,22 @@ void Player::UpdateLocalChannels(uint32 newZone)
             Channel* joinChannel   = nullptr;
             bool     sendRemove    = true;
 
-            if (CanJoinConstantChannelInZone(channel, current_zone))
+            if (i == ChatBridge::GENERAL_CHANNEL_ID && ChatBridge::IsWorldGeneralEnabled())
+            {
+                // One General for the whole world, whatever the zone. Sessions without a client are not put into it.
+                if (GetSession()->IsSocketClosed())
+                    continue;
+
+                joinChannel = cMgr->GetJoinChannel(ChatBridge::WorldGeneralName(), channel->ChannelID);
+                if (joinChannel == usedChannel)
+                    joinChannel = nullptr;
+                else if (usedChannel)
+                {
+                    removeChannel = usedChannel;
+                    sendRemove    = false;
+                }
+            }
+            else if (CanJoinConstantChannelInZone(channel, current_zone))
             {
                 if (!(channel->flags & CHANNEL_DBC_FLAG_GLOBAL))
                 {

@@ -16,6 +16,7 @@
  */
 
 #include "ChannelMgr.h"
+#include "ChatBridge.h"
 #include "ObjectMgr.h"                                      // for normalizePlayerName
 #include "Player.h"
 #include "Language.h"
@@ -31,7 +32,16 @@ void WorldSession::HandleJoinChannel(WorldPacket& recvPacket)
     recvPacket >> channelId >> unknown1 >> unknown2 >> channelName >> password;
 
     LOG_DEBUG("chat.system", "CMSG_JOIN_CHANNEL {} Channel: {}, unk1: {}, unk2: {}, channel: {}, password: {}", GetPlayerInfo(), channelId, unknown1, unknown2, channelName, password);
-    if (channelId)
+    bool const worldGeneral = ChatBridge::IsWorldGeneralEnabled();
+    // "/join <name of the world-wide General>" is the General itself, not a custom channel of the same name
+    if (worldGeneral && !channelId && ChatBridge::IsWorldGeneralName(channelName))
+        channelId = ChatBridge::GENERAL_CHANNEL_ID;
+
+    if (worldGeneral && channelId == ChatBridge::GENERAL_CHANNEL_ID)
+    {
+        channelName = ChatBridge::WorldGeneralName();   // one channel for all zones
+    }
+    else if (channelId)
     {
         ChatChannelsEntry const* channel = sChatChannelsStore.LookupEntry(channelId);
         if (!channel)

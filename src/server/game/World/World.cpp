@@ -32,6 +32,7 @@
 #include "CalendarMgr.h"
 #include "Channel.h"
 #include "ChannelMgr.h"
+#include "ChatBridge.h"
 #include "CharacterDatabaseCleaner.h"
 #include "Chat.h"
 #include "ChatPackets.h"
@@ -1349,6 +1350,11 @@ void World::Update(uint32 diff)
         METRIC_TIMER("world_update_time", METRIC_TAG("type", "Process cli commands"));
         // And last, but not least handle the issued cli commands
         ProcessCliCommands();
+    }
+
+    {
+        METRIC_TIMER("world_update_time", METRIC_TAG("type", "Chat bridge"));
+        ChatBridge::Update(diff);
     }
 
     {
