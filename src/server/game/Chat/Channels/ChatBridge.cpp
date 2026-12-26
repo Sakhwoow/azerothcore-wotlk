@@ -183,12 +183,12 @@ namespace
         else if (src == "cls")
         {
             label = "Classic 1.12";
-            labelColor = "ffd08a";
+            labelColor = "8c96ff";
         }
         else if (src == "leg")
         {
             label = "Legion";
-            labelColor = "a6e22e";
+            labelColor = "ffe14d";
         }
 
         std::string name = Clean(who, MAX_SENDER_LENGTH);
