@@ -173,17 +173,21 @@ namespace
         // from and message are the channel variant of the same line, for those who keep General in a window of its own.
         // The client draws the sender itself, in brackets, so the source takes the sender's place and the nick opens the
         // text: "[1. Общий] [ВКонтакте]: GM Name: text" (owner, 26.12.2026: the source first, then the nick).
+        // The source keeps its colour here too (owner, 26.12.2026): the client prints the sender name as it comes.
         std::string from = gm ? "GM " + name : name;
         std::string message = body;
         std::string line;
         if (announcement)
             from = name + " (Лаунчер)";
         else if (src == "keeper")
+        {
             line = Acore::StringFormat("|cffffc0c0[1. {}]|r|cff5ec8ff[{}]|r|cffffc0c0: {}|r", ChatBridge::WorldGeneralName(), name, body);
+            from = Acore::StringFormat("|cff5ec8ff{}|r", from);
+        }
         else
         {
             line = Line(label, labelColor, name, gm, body);
-            from = label;
+            from = Acore::StringFormat("|cff{}{}|r", labelColor, label);
             message = gm ? Acore::StringFormat("|cff5ec8ffGM {}:|r {}", name, body)
                          : Acore::StringFormat("{}: {}", name, body);
         }
