@@ -1629,6 +1629,22 @@ void Group::RemovePlayerFromRolls(ObjectGuid guid)
     }
 }
 
+// A player who logs out can no longer answer an open roll: pass for them so the others do not wait for the timer.
+void Group::PassPendingRolls(ObjectGuid guid)
+{
+    for (Rolls::iterator it = RollId.begin(); it != RollId.end();)
+    {
+        Roll* roll = *it;
+        Roll::PlayerVote::iterator vote = roll->playerVote.find(guid);
+
+        // CountRollVote returns true when the roll is finished and removed, which invalidates the iterator
+        if (vote != roll->playerVote.end() && vote->second == NOT_EMITED_YET && CountRollVote(guid, roll->itemGUID, ROLL_PASS))
+            it = RollId.begin();
+        else
+            ++it;
+    }
+}
+
 void Group::CountTheRoll(Rolls::iterator rollI)
 {
     Roll* roll = *rollI;
