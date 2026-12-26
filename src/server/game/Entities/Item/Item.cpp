@@ -21,6 +21,7 @@
 #include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "ItemEnchantmentMgr.h"
+#include "LootItemStorage.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "ScriptMgr.h"
@@ -395,6 +396,10 @@ void Item::SaveToDB(CharacterDatabaseTransaction trans)
                     trans->Append(stmt);
                 }
 
+                if (ItemTemplate const* proto = GetTemplate())
+                    if (proto->HasFlag(ITEM_FLAG_HAS_LOOT))
+                        sLootItemStorage->RemoveStoredLoot(GetGUID(), trans);
+
                 if (!isInTransaction)
                     CharacterDatabase.CommitTransaction(trans);
 
@@ -724,6 +729,11 @@ void Item::SetState(ItemUpdateState state, Player* forplayer)
         // remove it from the world before deleting to avoid Object::~Object ABORT.
         if (IsInWorld())
             RemoveFromWorld();
+
+        if (ItemTemplate const* proto = GetTemplate())
+            if (proto->HasFlag(ITEM_FLAG_HAS_LOOT) && sLootItemStorage->HasStoredLoot(GetGUID()))
+                sLootItemStorage->RemoveStoredLoot(GetGUID());
+
         delete this;
         return;
     }
@@ -1189,10 +1199,15 @@ void Item::BuildUpdate(UpdateDataMapType& data_map)
     ClearUpdateMask(false);
 }
 
-void Item::AddToObjectUpdate()
+bool Item::AddToObjectUpdate()
 {
     if (Player* owner = GetOwner())
+    {
         owner->GetMap()->AddUpdateObject(this);
+        return true;
+    }
+
+    return false;
 }
 
 void Item::RemoveFromObjectUpdate()
