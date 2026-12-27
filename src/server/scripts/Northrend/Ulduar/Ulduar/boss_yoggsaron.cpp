@@ -521,6 +521,7 @@ struct boss_yoggsaron_sara : public ScriptedAI
         {
             _instance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, CRITERIA_NOT_GETTING_OLDER);
             _instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_SANITY);
+            _instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_ILLUSION_ROOM);
             if (Creature* voice = _instance->GetCreature(DATA_VOICE_OF_YOGG_SARON))
                 voice->AI()->DoAction(ACTION_VOICE_STOP);
             if (!_isWipeRecovering)
@@ -1243,6 +1244,7 @@ struct boss_yoggsaron : public ScriptedAI
             itr->GetSource()->RemoveAura(SPELL_SANITY);
             itr->GetSource()->RemoveAura(SPELL_INSANE1);
             itr->GetSource()->RemoveAura(SPELL_INSANE2);
+            itr->GetSource()->RemoveAura(SPELL_ILLUSION_ROOM);
         }
     }
 

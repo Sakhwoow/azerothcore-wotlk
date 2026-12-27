@@ -429,6 +429,9 @@ enum UlduarSpells
 
     // Achievement credit spell, not in the client DBC
     SPELL_DWARFAGEDDON                      = 65387,
+
+    // Yogg-Saron: Illusion Room (+30% speed), infinite, only Cancel Illusion Room Aura (63993) removes it
+    SPELL_ILLUSION_ROOM                     = 63988,
 };
 
 enum UlduarGameEvents

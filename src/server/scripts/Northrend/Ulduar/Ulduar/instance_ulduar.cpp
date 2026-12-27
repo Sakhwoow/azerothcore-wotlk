@@ -515,8 +515,21 @@ public:
             }
         }
 
+        void OnPlayerLeave(Player* player) override
+        {
+            // Illusion Room has no duration and is only removed by Cancel Illusion Room Aura, which the Yogg-Saron
+            // script casts when Induce Madness pulls a player out of the brain. Leaving the raid from a vision
+            // (disconnect, release, wipe, kill) kept the +30% speed on the character for good.
+            player->RemoveAurasDueToSpell(SPELL_ILLUSION_ROOM);
+        }
+
         void OnPlayerEnter(Player* player) override
         {
+            // A character that logged out inside a vision before this fix still carries the aura. Visions exist only
+            // during the Yogg-Saron encounter, so outside it the aura is always a leftover.
+            if (GetBossState(BOSS_YOGGSARON) != IN_PROGRESS)
+                player->RemoveAurasDueToSpell(SPELL_ILLUSION_ROOM);
+
             if (IsBossDone(BOSS_LEVIATHAN))
                 SpawnLeviathanOutro(false);
             // The salvaged vehicles wait for the raid at the Expedition Base Camp, they are not tied to Brann's intro.
