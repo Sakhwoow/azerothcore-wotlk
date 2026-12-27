@@ -22,6 +22,7 @@
 #include "Map.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "PlayerScript.h"
 #include "ScriptedCreature.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
@@ -499,9 +500,20 @@ public:
             }
         }
 
+        void OnPlayerLeave(Player* player) override
+        {
+            InstanceScript::OnPlayerLeave(player);
+            RemoveBackPack(player);
+        }
+
         void OnPlayerEnter(Player* player) override
         {
             InstanceScript::OnPlayerEnter(player);
+
+            // A pack left over from an earlier attempt or session; during the fight it is still needed
+            if (GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+                RemoveBackPack(player);
+
             // for professor putricide hc
             DoRemoveAurasDueToSpellOnPlayers(SPELL_GAS_VARIABLE);
             DoRemoveAurasDueToSpellOnPlayers(SPELL_OOZE_VARIABLE);
@@ -1124,7 +1136,16 @@ public:
         {
             for (auto const& itr : instance->GetPlayers())
                 if (Player* player = itr.GetSource())
-                    player->DestroyItemCount(ITEM_GOBLIN_ROCKET_PACK, player->GetItemCount(ITEM_GOBLIN_ROCKET_PACK), true);
+                    RemoveBackPack(player);
+        }
+
+        // The pack is a temporary Gunship Battle item (shirt slot, shown as a rocket on the back).
+        // It must not outlive the fight, otherwise a player or bot that wiped, left the raid or
+        // logged out keeps it for good.
+        static void RemoveBackPack(Player* player)
+        {
+            if (uint32 const count = player->GetItemCount(ITEM_GOBLIN_ROCKET_PACK))
+                player->DestroyItemCount(ITEM_GOBLIN_ROCKET_PACK, count, true);
         }
 
         bool AreUpperSpireWingsDone() const
@@ -2403,7 +2424,24 @@ public:
     }
 };
 
+// Characters that already carry the pack outside Icecrown Citadel (left over from before the fix)
+class icecrown_citadel_rocket_pack_cleanup : public PlayerScript
+{
+public:
+    icecrown_citadel_rocket_pack_cleanup() : PlayerScript("icecrown_citadel_rocket_pack_cleanup", {PLAYERHOOK_ON_LOGIN}) { }
+
+    void OnPlayerLogin(Player* player) override
+    {
+        if (player->GetMapId() == 631)
+            return;
+
+        if (uint32 const count = player->GetItemCount(ITEM_GOBLIN_ROCKET_PACK))
+            player->DestroyItemCount(ITEM_GOBLIN_ROCKET_PACK, count, true);
+    }
+};
+
 void AddSC_instance_icecrown_citadel()
 {
     new instance_icecrown_citadel();
+    new icecrown_citadel_rocket_pack_cleanup();
 }
