@@ -2410,7 +2410,7 @@ public:
 
     struct npc_valkyr_shadowguardAI : public NullCreatureAI
     {
-        npc_valkyr_shadowguardAI(Creature* creature) : NullCreatureAI(creature), didbelow50pct(false), dropped(false), _instance(creature->GetInstanceScript())
+        npc_valkyr_shadowguardAI(Creature* creature) : NullCreatureAI(creature), didbelow50pct(false), dropped(false), grabbed(false), _lastSpeed(0.0f), _instance(creature->GetInstanceScript())
         {
             me->SetReactState(REACT_PASSIVE);
             me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_TAUNT, true);
@@ -2455,6 +2455,9 @@ public:
             pass->RemoveAurasDueToSpell(VEHICLE_SPELL_PARACHUTE);
             if (didbelow50pct || dropped)
                 return;
+            LOG_INFO("module", "[LK318] passenger left before drop instance={} valkyr={} passenger={} alive={} pos=({:.1f},{:.1f},{:.1f}) dest=({:.1f},{:.1f},{:.1f})",
+                me->GetInstanceId(), me->GetGUID().GetCounter(), pass->GetName(), pass->IsAlive(), pass->GetPositionX(), pass->GetPositionY(), pass->GetPositionZ(),
+                _destPoint.GetPositionX(), _destPoint.GetPositionY(), _destPoint.GetPositionZ());
             if (IsHeroic())
                 GoSiphon();
             else
@@ -2569,6 +2572,10 @@ public:
                     }
                     break;
                 case EVENT_MOVE_TO_DROP_POS:
+                    if (!grabbed && !(me->GetVehicleKit() && me->GetVehicleKit()->GetPassenger(0)))
+                        LOG_INFO("module", "[LK318] valkyr flies to drop without passenger instance={} valkyr={} pos=({:.1f},{:.1f},{:.1f}) dest=({:.1f},{:.1f},{:.1f})",
+                            me->GetInstanceId(), me->GetGUID().GetCounter(), me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(),
+                            _destPoint.GetPositionX(), _destPoint.GetPositionY(), _destPoint.GetPositionZ());
                     grabbed = true;
                     _lastSpeed = me->GetSpeed(MOVE_WALK);
                     me->AddUnitState(UNIT_STATE_NO_ENVIRONMENT_UPD);
