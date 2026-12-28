@@ -1097,7 +1097,10 @@ public:
         {
             _JustReachedHome();
             me->SetReactState(REACT_PASSIVE);
-            me->SetDisableGravity(false);
+            // Her home point is in the air above the platform. Switching gravity off->on here left
+            // her standing in mid-air without the flight animation after every gauntlet reset (#322);
+            // let the core decide from her height instead (gravity off in the air, on at the ground).
+            me->UpdateMovementFlags();
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -3070,7 +3073,20 @@ public:
             if (instance->GetBossState(DATA_SISTER_SVALNA) != DONE)
                 if (Creature* crok = instance->GetCreature(DATA_CROK_SCOURGEBANE))
                 {
-                    if (!crok->IsAlive())
+                    // A wipe in which nobody damages Crok leaves him alive and active somewhere down the
+                    // corridor, so the entrance stays empty and START_GAUNTLET is ignored (he is already
+                    // active). Same test as his own wipe check: nobody within 60 yards of him.
+                    bool staleGauntlet = false;
+                    if (crok->IsAlive() && crok->isActiveObject())
+                    {
+                        Player* nearPlayer = nullptr;
+                        Acore::AnyPlayerInObjectRangeCheck check(crok, 60.0f);
+                        Acore::PlayerSearcher<Acore::AnyPlayerInObjectRangeCheck> searcher(crok, nearPlayer, check);
+                        Cell::VisitObjects(crok, searcher, 60.0f);
+                        staleGauntlet = !nearPlayer;
+                    }
+
+                    if (!crok->IsAlive() || staleGauntlet)
                     {
                         FrostwingGauntletRespawner respawner;
                         Acore::CreatureWorker<FrostwingGauntletRespawner> worker(crok, respawner);
