@@ -26,6 +26,7 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Group.h"
+#include "Log.h"
 #include "ObjectMgr.h"
 #include "PassiveAI.h"
 #include "ScriptedCreature.h"
@@ -34,6 +35,20 @@
 #include "SmartAI.h"
 #include "SpellAuraEffects.h"
 #include "SpellScriptLoader.h"
+
+// Diagnostics for request 346 (Svalna without flight / Crok missing at the gauntlet entrance on first visit).
+// Behaviour is not changed, lines are written once per call site. Remove after the cause is found.
+static void Icc346Log(Creature* c, char const* where)
+{
+    if (!c)
+        return;
+    InstanceScript* inst = c->GetInstanceScript();
+    LOG_ERROR("module", "[SV346] {} entry={} inst={} alive={} active={} pos=({:.1f},{:.1f},{:.1f}) floorZ={:.1f} levitating={} canfly={} falling={} svalnaState={} crokState={}",
+        where, c->GetEntry(), c->GetMap() ? c->GetMap()->GetInstanceId() : 0, c->IsAlive(), c->isActiveObject(),
+        c->GetPositionX(), c->GetPositionY(), c->GetPositionZ(), c->GetFloorZ(),
+        c->IsLevitating(), c->IsFlying(), c->HasUnitMovementFlag(MOVEMENTFLAG_FALLING),
+        inst ? static_cast<int32>(inst->GetBossState(DATA_SISTER_SVALNA)) : -1, inst ? static_cast<int32>(inst->GetBossState(DATA_CROK_SCOURGEBANE)) : -1);
+}
 
 enum Texts
 {
@@ -809,6 +824,7 @@ public:
                 if (_isEventDone || me->isActiveObject() || !me->IsAlive())
                     return;
 
+                Icc346Log(me, "crok start gauntlet");
                 me->setActive(true);
                 me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
                 me->SetImmuneToAll(true);
@@ -1084,6 +1100,7 @@ public:
             if (!me->isDead())
                 Reset();
             me->SetReactState(REACT_PASSIVE);
+            Icc346Log(me, "svalna InitializeAI");
         }
 
         void Reset() override
@@ -1101,6 +1118,7 @@ public:
             // her standing in mid-air without the flight animation after every gauntlet reset (#322);
             // let the core decide from her height instead (gravity off in the air, on at the ground).
             me->UpdateMovementFlags();
+            Icc346Log(me, "svalna JustReachedHome");
         }
 
         void JustDied(Unit* /*killer*/) override
@@ -3073,6 +3091,10 @@ public:
             if (instance->GetBossState(DATA_SISTER_SVALNA) != DONE)
                 if (Creature* crok = instance->GetCreature(DATA_CROK_SCOURGEBANE))
                 {
+                    LOG_ERROR("module", "[SV346] trigger by {} guid={} group={}", player->GetName(), player->GetGUID().GetCounter(), player->GetGroup() ? player->GetGroup()->GetMembersCount() : 0);
+                    Icc346Log(crok, "trigger crok");
+                    if (Creature* sv = instance->GetCreature(DATA_SISTER_SVALNA))
+                        Icc346Log(sv, "trigger svalna");
                     // A wipe in which nobody damages Crok leaves him alive and active somewhere down the
                     // corridor, so the entrance stays empty and START_GAUNTLET is ignored (he is already
                     // active). Same test as his own wipe check: nobody within 60 yards of him.
