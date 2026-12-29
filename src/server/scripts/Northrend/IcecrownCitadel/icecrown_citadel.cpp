@@ -803,6 +803,7 @@ public:
             SetDespawnAtEnd(false);
             SetDespawnAtFar(false);
             _isEventDone = _instance->GetBossState(DATA_SISTER_SVALNA) == DONE;
+            Icc346Log(me, "crok AI created");
         }
 
         void Reset() override
@@ -3087,6 +3088,11 @@ public:
 
     bool OnTrigger(Player* player, AreaTrigger const* /*areaTrigger*/) override
     {
+        if (InstanceScript* instance = player->GetInstanceScript())
+            if (instance->GetBossState(DATA_SISTER_SVALNA) != DONE && !instance->GetCreature(DATA_CROK_SCOURGEBANE))
+                LOG_ERROR("module", "[SV346] trigger without Crok by {} inst={}", player->GetName(),
+                    player->GetInstanceId());
+
         if (InstanceScript* instance = player->GetInstanceScript())
             if (instance->GetBossState(DATA_SISTER_SVALNA) != DONE)
                 if (Creature* crok = instance->GetCreature(DATA_CROK_SCOURGEBANE))
