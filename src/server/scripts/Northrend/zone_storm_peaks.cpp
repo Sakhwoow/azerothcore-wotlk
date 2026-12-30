@@ -773,6 +773,40 @@ class spell_mammoth_explosion : public SpellScript
     }
 };
 
+enum UnstableExplosive
+{
+    ITEM_UDED = 40686
+};
+
+// 54892 - Unstable Explosive Detonation
+// Quest 12828 Ample Inspiration: when the fuse of the U.D.E.D. runs out the holder is hurt and the device is gone.
+// Without this the burnt device stayed in the bag (maxcount 1), the dispenser refused a new one and the obtain aura
+// armed the old item again on the next login.
+class spell_storm_peaks_unstable_explosive_detonation : public SpellScript
+{
+    PrepareSpellScript(spell_storm_peaks_unstable_explosive_detonation);
+
+    void HandleAfterCast()
+    {
+        Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
+        if (!player)
+            return;
+
+        // The spell is cast from the periodic tick of the item aura 54584, destroying the item removes that aura:
+        // do it a moment later, outside of the aura update.
+        player->m_Events.AddEventAtOffset([player]
+        {
+            if (player->HasItemCount(ITEM_UDED, 1))
+                player->DestroyItemCount(ITEM_UDED, 1, true);
+        }, 100ms);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(spell_storm_peaks_unstable_explosive_detonation::HandleAfterCast);
+    }
+};
+
 /*#####
 # Quest 13003 Thrusting Hodir's Spear
 #####*/
@@ -1457,6 +1491,7 @@ void AddSC_storm_peaks()
     RegisterSpellScript(spell_q12823_remove_collapsing_cave_aura);
     RegisterSpellScript(spell_feed_stormcrest_eagle);
     RegisterSpellScript(spell_mammoth_explosion);
+    RegisterSpellScript(spell_storm_peaks_unstable_explosive_detonation);
     RegisterCreatureAI(npc_wild_wyrm);
     RegisterSpellScript(spell_grip);
     RegisterSpellScript(spell_grab_on);
