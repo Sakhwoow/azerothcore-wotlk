@@ -1564,12 +1564,32 @@ protected:
     uint32 Index;
 };
 
+// [GSB397] диагностика (заявка 397): где абордажник стоит на корабле и в мире, поведение не меняется
+static uint32 s_gsb397Lines = 0;
+
+static void GSB397Log(Creature const* me, char const* tag)
+{
+    if (s_gsb397Lines >= 600)
+        return;
+    ++s_gsb397Lines;
+    Transport* t = me->GetTransport();
+    float tz = t ? t->GetPositionZ() : 0.0f;
+    LOG_ERROR("module", "[GSB397] {} entry={} guid={} alive={} transport={} shipZ={:.1f} off=({:.1f},{:.1f},{:.1f}) world=({:.1f},{:.1f},{:.1f}) home=({:.1f},{:.1f},{:.1f}) onTransFlag={} diff={}",
+        tag, me->GetEntry(), me->GetGUID().GetCounter(), me->IsAlive(), t ? t->GetEntry() : 0, tz,
+        me->m_movementInfo.transport.pos.GetPositionX(), me->m_movementInfo.transport.pos.GetPositionY(), me->m_movementInfo.transport.pos.GetPositionZ(),
+        me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(),
+        me->GetHomePosition().GetPositionX(), me->GetHomePosition().GetPositionY(), me->GetHomePosition().GetPositionZ(),
+        me->HasUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT), uint32(me->GetMap()->GetDifficulty()));
+}
+
 struct npc_gunship_boarding_addAI : public ScriptedAI
 {
     npc_gunship_boarding_addAI(Creature* creature) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), Slot(nullptr), Index(uint32(-1))
     {
         anyValid = true;
         checkTimer = 1000;
+        _gsb397Timer = 5000;
+        _gsb397Jumped = false;
         _usedDesperateResolve = false;
         me->m_CombatDistance = 70.0f;
         me->SetRegeneratingHealth(false);
@@ -1634,12 +1654,27 @@ struct npc_gunship_boarding_addAI : public ScriptedAI
             myTransport->CalculatePassengerOffset(x, y, z, &o);
             me->SetTransportHomePosition(x, y, z, o);
 
+            GSB397Log(me, "before70104");
+            _gsb397Jumped = true;
+            _gsb397Timer = 1500;
             me->CastSpell(me, SPELL_TELEPORT_TO_ENEMY_SHIP, true);
+            GSB397Log(me, "after70104");
         }
     }
 
     void UpdateAI(uint32 diff) override
     {
+        if (_gsb397Jumped)
+        {
+            if (_gsb397Timer <= diff)
+            {
+                _gsb397Timer = 5000;
+                GSB397Log(me, "tick");
+            }
+            else
+                _gsb397Timer -= diff;
+        }
+
         if (checkTimer <= diff)
         {
             checkTimer = 1000;
@@ -1673,6 +1708,8 @@ protected:
 
     bool anyValid;
     uint16 checkTimer;
+    uint32 _gsb397Timer;
+    bool _gsb397Jumped;
     bool _usedDesperateResolve;
     InstanceScript* Instance;
     SlotInfo const* Slot;
@@ -2065,6 +2102,15 @@ class spell_igb_teleport_to_enemy_ship : public SpellScript
         dest->GetPosition(x, y, z, o);
         target->GetTransport()->CalculatePassengerOffset(x, y, z, &o);
         target->m_movementInfo.transport.pos.Relocate(x, y, z, o);
+
+        if (target->IsCreature() && s_gsb397Lines < 600)
+        {
+            ++s_gsb397Lines;
+            LOG_ERROR("module", "[GSB397] spell70104 entry={} transport={} shipZ={:.1f} destWorld=({:.1f},{:.1f},{:.1f}) newOff=({:.1f},{:.1f},{:.1f}) nowWorld=({:.1f},{:.1f},{:.1f})",
+                target->GetEntry(), target->GetTransport()->GetEntry(), target->GetTransport()->GetPositionZ(),
+                dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ(), x, y, z,
+                target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
+        }
     }
 
     void Register() override
