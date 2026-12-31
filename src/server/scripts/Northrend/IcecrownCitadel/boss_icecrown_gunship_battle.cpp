@@ -1657,7 +1657,8 @@ struct npc_gunship_boarding_addAI : public ScriptedAI
             // Battle already over: the ships move apart, a jump would leave it on the sinking ship (#397)
             if (Instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
             {
-                LOG_DEBUG("scripts.ai", "IGB397 boarder {} despawned, gunship battle is over", me->GetGUID().ToString());
+                LOG_DEBUG("scripts.ai", "IGB397 boarder {} despawned, gunship battle is over",
+                    me->GetGUID().ToString());
                 me->DespawnOrUnsummon(1ms);
                 return;
             }
