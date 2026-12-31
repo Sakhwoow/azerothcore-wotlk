@@ -24,6 +24,7 @@
 #include "Map.h"
 #include "Metric.h"
 #include "Player.h"
+#include "Transport.h"
 #include "WorldSession.h"
 
 // Blades Edge Arena Ropes normalization
@@ -168,6 +169,18 @@ bool PathGenerator::CalculatePath(float x, float y, float z, float destX, float 
     SetStartPosition(start);
 
     _forceDestination = forceDest;
+
+    // A ship deck is not part of the navmesh. The poly search (50 yards down) then picks the ground under a
+    // ship that stands above it, and the unit walks down through the deck (ICC, Gunship Battle).
+    if (Transport const* transport = _source->GetTransport())
+    {
+        if (transport->IsMotionTransport())
+        {
+            BuildShortcut();
+            _type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
+            return true;
+        }
+    }
 
     // make sure navMesh works - we can run on map w/o mmap
     // check if the start and end point have a .mmtile loaded (can we pass via not loaded tile on the way?)
