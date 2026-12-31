@@ -991,6 +991,10 @@ public:
                     _controller.SummonCreatures(me, SLOT_FREEZE_MAGE, SLOT_FREEZE_MAGE);
                     break;
                 case EVENT_ADDS:
+                    // The ships fly apart after the battle; boarders sent then stay passengers of the leaving ship
+                    // and sink through the other deck with it (#397). TrinityCore stops the captain's events here too.
+                    if (_instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+                        break;
                     Talk(SAY_SAURFANG_ENTER_SKYBREAKER);
                     _controller.SummonCreatures(me, SLOT_MAGE_1, SLOT_MAGE_2);
                     _controller.SummonCreatures(me, SLOT_MARINE_1, Is25ManRaid() ? SLOT_MARINE_4 : SLOT_MARINE_2);
@@ -1016,6 +1020,8 @@ public:
                     _events.ScheduleEvent(EVENT_ADDS, 1min);
                     break;
                 case EVENT_ADDS_BOARD_YELL:
+                    if (_instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+                        break;
                     if (Creature* muradin = me->FindNearestCreature(NPC_IGB_MURADIN_BRONZEBEARD, 200.0f))
                         muradin->AI()->Talk(SAY_MURADIN_BOARD);
                     break;
@@ -1330,6 +1336,10 @@ public:
                     _controller.SummonCreatures(me, SLOT_FREEZE_MAGE, SLOT_FREEZE_MAGE);
                     break;
                 case EVENT_ADDS:
+                    // The ships fly apart after the battle; boarders sent then stay passengers of the leaving ship
+                    // and sink through the other deck with it (#397). TrinityCore stops the captain's events here too.
+                    if (_instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+                        break;
                     Talk(SAY_MURADIN_ENTER_ORGRIMMS_HAMMER);
                     _controller.SummonCreatures(me, SLOT_MAGE_1, SLOT_MAGE_2);
                     _controller.SummonCreatures(me, SLOT_MARINE_1, Is25ManRaid() ? SLOT_MARINE_4 : SLOT_MARINE_2);
@@ -1355,6 +1365,8 @@ public:
                     _events.ScheduleEvent(EVENT_ADDS, 1min);
                     break;
                 case EVENT_ADDS_BOARD_YELL:
+                    if (_instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+                        break;
                     if (Creature* saurfang = me->FindNearestCreature(NPC_IGB_HIGH_OVERLORD_SAURFANG, 200.0f))
                         saurfang->AI()->Talk(SAY_SAURFANG_BOARD);
                     break;
@@ -1641,6 +1653,13 @@ struct npc_gunship_boarding_addAI : public ScriptedAI
             Transport* myTransport = me->GetTransport();
             if (!myTransport)
                 return;
+
+            // Battle already over: the ships move apart, a jump would leave it on the sinking ship (#397)
+            if (Instance->GetBossState(DATA_ICECROWN_GUNSHIP_BATTLE) != IN_PROGRESS)
+            {
+                me->DespawnOrUnsummon(1ms);
+                return;
+            }
 
             if (Transport* transport = Instance->instance->GetTransport(Instance->GetGuidData(DATA_ICECROWN_GUNSHIP_BATTLE)))
                 if (Transport* destTransport = transport->ToTransport())
