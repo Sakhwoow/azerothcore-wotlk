@@ -20,6 +20,7 @@
 #include "CellImpl.h"
 #include "CreatureScript.h"
 #include "GameObjectAI.h"
+#include "GameTime.h"
 #include "GameObjectScript.h"
 #include "GridNotifiers.h"
 #include "InstanceMapScript.h"
@@ -548,34 +549,63 @@ struct instance_blackrock_spire : public InstanceScript
     // A room remembers its mobs by spawn id, not by GUID. The GUID of a creature is new every time its grid is loaded,
     // and a hall that was left for GridCleanUpDelay (or entered later as a ghost, when the trigger does not fire)
     // kept old GUIDs and the rune never went out (#462, the same defect as Forever #435).
+    // The list is taken from the spawn data of the map, not from the creatures that happen to be loaded: a mob that was
+    // killed and whose corpse is gone (dynamic respawn) or whose grid is not loaded is still part of its room.
     void StoreRoomMobs(uint8 room, GameObject* rune)
     {
         runeroomspawns[room].clear();
 
-        for (uint8 j = 0; j < 3; ++j)
+        for (auto const& [spawnId, data] : sObjectMgr->GetAllCreatureData())
         {
-            std::list<Creature*> creatureList;
-            GetCreatureListWithEntryInGrid(creatureList, rune, DragonspireMobs[j], 15.0f);
-            for (Creature* creature : creatureList)
-                if (ObjectGuid::LowType spawnId = creature->GetSpawnId())
-                    runeroomspawns[room].push_back(spawnId);
+            if (data.mapid != MAP_BLACKROCK_SPIRE || !(data.spawnMask & (1 << instance->GetSpawnMode())))
+                continue;
+
+            if (data.id != DragonspireMobs[0] && data.id != DragonspireMobs[1] && data.id != DragonspireMobs[2])
+                continue;
+
+            if (rune->GetExactDist2d(data.posX, data.posY) <= 15.0f)
+                runeroomspawns[room].push_back(spawnId);
         }
 
-        runeroomstored[room] = true;
+        // A room without a single mob is a data error: the rune stays lit and is looked at again, it never goes out on an empty list
+        runeroomstored[room] = !runeroomspawns[room].empty();
+        runeroomlast[room] = 0xFFFFFFFF;
         LOG_DEBUG("scripts", "UBRS hall rune room {} is watched, {} mobs by spawn id", room + 1, runeroomspawns[room].size());
+        if (runeroomspawns[room].empty() && !runeroomwarned[room])
+        {
+            runeroomwarned[room] = true;
+            LOG_WARN("scripts", "UBRS hall rune room {} has no mobs in the spawn data, the rune stays lit (#462)", room + 1);
+        }
     }
 
-    bool RoomHasLivingMob(uint8 room) const
+    // A mob is dead when its creature is in the map and not alive, or when it is not in the map but a respawn time is saved for it
+    // (a corpse that is gone, dungeons save the respawn time at death). A mob that is not in the map and has no respawn time is
+    // unknown (its grid is not loaded or the seam between grids): that is not a dead mob and the rune must not go out for it.
+    void CountRoomMobs(uint8 room, uint32& alive, uint32& dead, uint32& unknown) const
     {
+        alive = dead = unknown = 0;
+        time_t const now = GameTime::GetGameTime().count();
+
         for (ObjectGuid::LowType spawnId : runeroomspawns[room])
         {
             auto bounds = instance->GetCreatureBySpawnIdStore().equal_range(spawnId);
-            for (auto itr = bounds.first; itr != bounds.second; ++itr)
-                if (itr->second->IsAlive())
-                    return true;
-        }
+            if (bounds.first != bounds.second)
+            {
+                bool anyAlive = false;
+                for (auto itr = bounds.first; itr != bounds.second; ++itr)
+                    if (itr->second->IsAlive())
+                        anyAlive = true;
 
-        return false;
+                if (anyAlive)
+                    ++alive;
+                else
+                    ++dead;
+            }
+            else if (instance->GetCreatureRespawnTime(spawnId) > now)
+                ++dead;
+            else
+                ++unknown;
+        }
     }
 
     void Dragonspireroomcheck()
@@ -590,11 +620,25 @@ struct instance_blackrock_spire : public InstanceScript
                 continue;
 
             if (!runeroomstored[i])
-                StoreRoomMobs(i, rune);
-
-            if (!RoomHasLivingMob(i))
             {
-                LOG_DEBUG("scripts", "UBRS hall rune room {} is empty, the rune goes out", i + 1);
+                StoreRoomMobs(i, rune);
+                if (!runeroomstored[i])
+                    continue;
+            }
+
+            uint32 alive, dead, unknown;
+            CountRoomMobs(i, alive, dead, unknown);
+
+            uint32 const summary = alive | (dead << 8) | (unknown << 16);
+            if (summary != runeroomlast[i])
+            {
+                runeroomlast[i] = summary;
+                LOG_DEBUG("scripts", "UBRS hall rune room {}: {} alive, {} dead, {} unknown", i + 1, alive, dead, unknown);
+            }
+
+            if (!alive && !unknown)
+            {
+                LOG_DEBUG("scripts", "UBRS hall rune room {} is empty, the rune goes out ({} dead)", i + 1, dead);
                 HandleGameObject(ObjectGuid::Empty, false, rune);
 
                 switch (rune->GetEntry())
@@ -665,6 +709,8 @@ protected:
     ObjectGuid go_emberseerrunes[7];
     std::vector<ObjectGuid::LowType> runeroomspawns[7];
     bool runeroomstored[7] = { false, false, false, false, false, false, false };
+    bool runeroomwarned[7] = { false, false, false, false, false, false, false };
+    uint32 runeroomlast[7] = { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
     ObjectGuid go_portcullis_active;
     ObjectGuid go_urokPile;
     ObjectGuid go_urokChallenge;
