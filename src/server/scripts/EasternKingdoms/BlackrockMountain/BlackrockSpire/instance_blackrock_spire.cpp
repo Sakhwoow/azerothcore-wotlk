@@ -34,7 +34,6 @@ uint32 const DragonspireMobs[3] = { NPC_BLACKHAND_DREADWEAVER, NPC_BLACKHAND_SUM
 
 enum EventIds
 {
-    EVENT_DRAGONSPIRE_ROOM_STORE           = 1,
     EVENT_DRAGONSPIRE_ROOM_CHECK           = 2,
 
     EVENT_SOLAKAR_WAVE                     = 3
@@ -195,36 +194,50 @@ struct instance_blackrock_spire : public InstanceScript
                 go_roomrunes[0] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_1) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_2:
                 go_roomrunes[1] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_2) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_3:
                 go_roomrunes[2] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_3) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_4:
                 go_roomrunes[3] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_4) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_5:
                 go_roomrunes[4] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_5) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_6:
                 go_roomrunes[5] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_6) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_HALL_RUNE_7:
                 go_roomrunes[6] = go->GetGUID();
                 if (GetBossState(DATA_HALL_RUNE_7) == DONE)
                     HandleGameObject(ObjectGuid::Empty, false, go);
+                else
+                    WatchDragonspireRooms();
                 break;
             case GO_EMBERSEER_RUNE_1:
                 go_emberseerrunes[0] = go->GetGUID();
@@ -335,8 +348,7 @@ struct instance_blackrock_spire : public InstanceScript
             case AREATRIGGER:
                 if (data == AREATRIGGER_DRAGONSPIRE_HALL)
                 {
-                    if (GetBossState(DATA_DRAGONSPIRE_ROOM) != DONE)
-                        Events.ScheduleEvent(EVENT_DRAGONSPIRE_ROOM_STORE, 1s);
+                    WatchDragonspireRooms(1s);
                 }
                 break;
             case DATA_SOLAKAR_FLAMEWREATH:
@@ -507,14 +519,9 @@ struct instance_blackrock_spire : public InstanceScript
         {
             switch (eventId)
             {
-                case EVENT_DRAGONSPIRE_ROOM_STORE:
-                    Dragonspireroomstore();
-                    Events.ScheduleEvent(EVENT_DRAGONSPIRE_ROOM_CHECK, 3s);
-                    break;
                 case EVENT_DRAGONSPIRE_ROOM_CHECK:
                     Dragonspireroomcheck();
-                    if ((GetBossState(DATA_DRAGONSPIRE_ROOM) != DONE))
-                        Events.ScheduleEvent(EVENT_DRAGONSPIRE_ROOM_CHECK, 3s);
+                    WatchDragonspireRooms();
                     break;
                 case EVENT_SOLAKAR_WAVE:
                     SummonSolakarWave(CurrentSolakarWave);
@@ -530,51 +537,61 @@ struct instance_blackrock_spire : public InstanceScript
         }
     }
 
-    void Dragonspireroomstore()
+    // One check chain for the whole hall. It starts when a rune is created (instance start, grid reload) or when a living
+    // player crosses the hall trigger, and RescheduleEvent keeps a single chain however often it is called (#462).
+    void WatchDragonspireRooms(Milliseconds delay = 3s)
     {
+        if (GetBossState(DATA_DRAGONSPIRE_ROOM) != DONE)
+            Events.RescheduleEvent(EVENT_DRAGONSPIRE_ROOM_CHECK, delay);
+    }
 
-        for (uint8 i = 0; i < 7; ++i)
+    // A room remembers its mobs by spawn id, not by GUID. The GUID of a creature is new every time its grid is loaded,
+    // and a hall that was left for GridCleanUpDelay (or entered later as a ghost, when the trigger does not fire)
+    // kept old GUIDs and the rune never went out (#462, the same defect as Forever #435).
+    void StoreRoomMobs(uint8 room, GameObject* rune)
+    {
+        runeroomspawns[room].clear();
+
+        for (uint8 j = 0; j < 3; ++j)
         {
-            // Refresh the creature list
-            runecreaturelist[i].clear();
-
-            if (GameObject* rune = instance->GetGameObject(go_roomrunes[i]))
-            {
-                for (uint8 j = 0; j < 3; ++j)
-                {
-                    std::list<Creature*> creatureList;
-                    GetCreatureListWithEntryInGrid(creatureList, rune, DragonspireMobs[j], 15.0f);
-                    for (std::list<Creature*>::iterator itr = creatureList.begin(); itr != creatureList.end(); ++itr)
-                        if (Creature* creature = *itr)
-                            runecreaturelist[i].push_back(creature->GetGUID());
-                }
-            }
+            std::list<Creature*> creatureList;
+            GetCreatureListWithEntryInGrid(creatureList, rune, DragonspireMobs[j], 15.0f);
+            for (Creature* creature : creatureList)
+                if (ObjectGuid::LowType spawnId = creature->GetSpawnId())
+                    runeroomspawns[room].push_back(spawnId);
         }
+
+        runeroomstored[room] = true;
+    }
+
+    bool RoomHasLivingMob(uint8 room) const
+    {
+        for (ObjectGuid::LowType spawnId : runeroomspawns[room])
+        {
+            auto bounds = instance->GetCreatureBySpawnIdStore().equal_range(spawnId);
+            for (auto itr = bounds.first; itr != bounds.second; ++itr)
+                if (itr->second->IsAlive())
+                    return true;
+        }
+
+        return false;
     }
 
     void Dragonspireroomcheck()
     {
-        Creature* mob = nullptr;
         GameObject* rune = nullptr;
 
         for (uint8 i = 0; i < 7; ++i)
         {
-            bool _mobAlive = false;
+            // The rune is loaded together with the mobs around it (one grid), so a room whose rune is not in the world is skipped
             rune = instance->GetGameObject(go_roomrunes[i]);
-            if (!rune)
+            if (!rune || rune->GetGoState() != GO_STATE_ACTIVE)
                 continue;
 
-            if (rune->GetGoState() == GO_STATE_ACTIVE)
-            {
-                for (ObjectGuid const& guid : runecreaturelist[i])
-                {
-                    mob = instance->GetCreature(guid);
-                    if (mob && mob->IsAlive())
-                        _mobAlive = true;
-                }
-            }
+            if (!runeroomstored[i])
+                StoreRoomMobs(i, rune);
 
-            if (!_mobAlive && rune->GetGoState() == GO_STATE_ACTIVE)
+            if (!RoomHasLivingMob(i))
             {
                 HandleGameObject(ObjectGuid::Empty, false, rune);
 
@@ -644,7 +661,8 @@ protected:
     ObjectGuid go_blackrockaltar;
     ObjectGuid go_roomrunes[7];
     ObjectGuid go_emberseerrunes[7];
-    GuidVector runecreaturelist[7];
+    std::vector<ObjectGuid::LowType> runeroomspawns[7];
+    bool runeroomstored[7] = { false, false, false, false, false, false, false };
     ObjectGuid go_portcullis_active;
     ObjectGuid go_urokPile;
     ObjectGuid go_urokChallenge;
