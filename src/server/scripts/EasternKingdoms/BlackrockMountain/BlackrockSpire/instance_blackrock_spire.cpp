@@ -549,6 +549,8 @@ struct instance_blackrock_spire : public InstanceScript
                             runecreaturelist[i].push_back(creature->GetGUID());
                 }
             }
+
+            LOG_DEBUG("scripts", "UBRS hall rune room {} stored by guid: rune in world {}, {} mobs (before #462)", i + 1, instance->GetGameObject(go_roomrunes[i]) ? 1 : 0, runecreaturelist[i].size());
         }
     }
 
@@ -576,6 +578,7 @@ struct instance_blackrock_spire : public InstanceScript
 
             if (!_mobAlive && rune->GetGoState() == GO_STATE_ACTIVE)
             {
+                LOG_DEBUG("scripts", "UBRS hall rune room {} is empty, the rune goes out (stored {} mobs, before #462)", i + 1, runecreaturelist[i].size());
                 HandleGameObject(ObjectGuid::Empty, false, rune);
 
                 switch (rune->GetEntry())
