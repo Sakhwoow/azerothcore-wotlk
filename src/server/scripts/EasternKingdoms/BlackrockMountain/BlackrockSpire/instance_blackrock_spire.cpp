@@ -562,6 +562,7 @@ struct instance_blackrock_spire : public InstanceScript
         }
 
         runeroomstored[room] = true;
+        LOG_DEBUG("scripts", "UBRS hall rune room {} is watched, {} mobs by spawn id", room + 1, runeroomspawns[room].size());
     }
 
     bool RoomHasLivingMob(uint8 room) const
@@ -593,6 +594,7 @@ struct instance_blackrock_spire : public InstanceScript
 
             if (!RoomHasLivingMob(i))
             {
+                LOG_DEBUG("scripts", "UBRS hall rune room {} is empty, the rune goes out", i + 1);
                 HandleGameObject(ObjectGuid::Empty, false, rune);
 
                 switch (rune->GetEntry())
