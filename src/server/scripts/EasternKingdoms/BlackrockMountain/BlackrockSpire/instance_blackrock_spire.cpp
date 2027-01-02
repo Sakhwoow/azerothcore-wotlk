@@ -563,7 +563,8 @@ struct instance_blackrock_spire : public InstanceScript
             if (data.id != DragonspireMobs[0] && data.id != DragonspireMobs[1] && data.id != DragonspireMobs[2])
                 continue;
 
-            if (rune->GetExactDist2d(data.posX, data.posY) <= 15.0f)
+            // 15 yards in 3D, as the old GetCreatureListWithEntryInGrid did: a flat radius also takes mobs of the floor below (room 4 would have 8 mobs, not 4)
+            if (rune->GetExactDist(data.posX, data.posY, data.posZ) <= 15.0f)
                 runeroomspawns[room].push_back(spawnId);
         }
 
